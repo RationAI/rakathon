@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pár minut pro sebe</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -337,6 +342,8 @@ a.btn{text-decoration:none}
 }
 </style>
 
+</head>
+<body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3.5"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -696,3 +703,5 @@ document.addEventListener('keydown', (e) => {
 const hash = (location.hash || '').slice(1);
 if (FLOWS[hash]) flow(hash, 0); else if (hash === 'objednat') booking(); else home();
 </script>
+</body>
+</html>
