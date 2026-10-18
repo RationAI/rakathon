@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MammoInvite pitch</title>
+<!--
+  Tříminutový pitch MammoInvite (Rakathon 2026). Otevřete v Chrome, vše je lokálně (písmo v fonts/, obrázky v img/).
+  → / mezerník / PageDown / klik = další krok · ← / PageUp = zpět · F celá obrazovka · N poznámky · P okno prezentujícího
+  Časovač běží od prvního kliknutí. B nebo . = černá obrazovka · R = vynulovat časovač · Home/End = začátek/konec · #5.2 v adrese = snímek 5, krok 2
+  Plátno 1920 × 1080 se škáluje na okno. Kroky snímku: data-steps; prvky .r se objeví od data-in a zmizí od data-out; data-skip snímek vynechá.
+-->
+<style>
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url(fonts/inter-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url(fonts/inter-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* colours and type follow the patient webapp (webapp/index.template.html) and the videos */
+:root { --bg: #FBFBFD; --ink: #1D1D1F; --ink2: #6E6E73; --ink3: #B0B0B5; --line: #E5E5EA; --accent: #D91E4E;
+  --teal: #0E8A86; --amber: #E8912D; --lilac: #8B6CFF; --ease: cubic-bezier(.2, .85, .25, 1); --page: #FBFBFD; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--page); transition: background-color .9s ease; }
+body { font-family: Inter, -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif; color: var(--ink);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; user-select: none; }
+body.dark { --page: #000; }
+body.idle { cursor: none; }
+
+#deck { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform: translate(-50%, -50%) scale(var(--k, 1)); }
+.slide { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--ink); opacity: 0; visibility: hidden;
+  transition: opacity .45s ease, visibility 0s linear .9s; }
+.slide.active { z-index: 1; opacity: 1; visibility: visible; transition: opacity .9s ease .1s, visibility 0s; }
+.slide.dark { --bg: #000; --ink: #F5F5F7; --ink2: #A1A1A6; --ink3: #48484A; --line: #2C2C2E; --accent: #FF375F; }
+/* a slide that is fading out keeps its state, then resets instantly so it can play again */
+.slide:not(.active) *, .slide:not(.active) *::before, .slide:not(.active) *::after { transition-delay: .9s !important; transition-duration: 0s !important; }
+html.still *, html.still *::before, html.still *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+.notes { display: none; }
+.slide[data-skip] { display: none; }
+.abs { position: absolute; }
+.center { left: 0; right: 0; text-align: center; }
+
+/* the build: rise out of a blur, leave upwards */
+.r { opacity: 0; translate: 0 40px; filter: blur(12px);
+  transition: opacity .9s var(--ease) var(--d, 0s), translate 1.2s var(--ease) var(--d, 0s), filter 1s var(--ease) var(--d, 0s),
+    color .6s ease, transform 1.2s var(--ease), background-color .6s ease, box-shadow .6s ease; }
+.r.in { opacity: 1; translate: 0 0; filter: none; }
+.r.gone { translate: 0 -40px; transition-delay: 0s; }
+
+.mega { font-size: 220px; font-weight: 800; letter-spacing: -.05em; line-height: .92; }
+.h1 { font-size: 150px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.h2 { font-size: 100px; font-weight: 750; letter-spacing: -.04em; line-height: 1.04; }
+.h3 { font-size: 60px; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
+.lead { font-size: 44px; font-weight: 500; letter-spacing: -.015em; line-height: 1.3; color: var(--ink2); }
+.kicker { font-size: 36px; font-weight: 650; letter-spacing: -.01em; color: var(--accent); }
+.foot { position: absolute; left: 160px; right: 160px; bottom: 50px; font-size: 22px; line-height: 1.4; color: var(--ink2); }
+.grad { background: linear-gradient(90deg, #FF2D55, #FF8A5B); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ink { color: var(--ink); }
+
+.bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.blob { position: absolute; border-radius: 50%; filter: blur(120px); opacity: .6; animation: drift 18s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(70px, 40px) scale(1.08); } }
+
+.orb { border-radius: 50%; background: radial-gradient(circle at 32% 28%, #FFD3DE 0%, #FF5C86 38%, #E0245E 68%, #9E1149 100%);
+  box-shadow: 0 0 90px rgba(255, 55, 95, .45), 0 0 260px rgba(255, 55, 95, .22); animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.045); } }
+
+.pill { position: absolute; display: inline-flex; align-items: center; gap: 12px; height: 66px; padding: 0 32px; border-radius: 33px;
+  background: var(--teal); color: #fff; font-size: 29px; font-weight: 650; white-space: nowrap; }
+.pill svg { width: 28px; height: 28px; }
+
+/* ---------------------------------------------------------------- Anna */
+.anna { position: absolute; left: 680px; top: 300px; width: 560px; height: 784px; }
+.anna svg { display: block; width: 100%; height: 100%; }
+.woman .eyes { transform-origin: 200px 208px; animation: blink 4.6s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.woman .m0, .woman .m1 { transition: opacity .4s ease .5s; }
+.chip { position: absolute; display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 30px 0 24px; border-radius: 36px;
+  background: rgba(255, 255, 255, .94); box-shadow: 0 14px 34px rgba(60, 20, 60, .10), 0 0 0 1px rgba(0, 0, 0, .03);
+  font-size: 28px; font-weight: 520; white-space: nowrap; animation: float 7s ease-in-out infinite; animation-delay: var(--fd, 0s); }
+.chip::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--c, #FF2D55); }
+.chip b { font-weight: 750; }
+@keyframes float { 0%, 100% { transform: rotate(var(--rot, 0deg)) translateY(0); } 50% { transform: rotate(var(--rot, 0deg)) translateY(-12px); } }
+#s-anna.s2 .chip.in { opacity: .14; filter: blur(2px); }
+
+.env { position: absolute; left: 770px; top: 770px; width: 380px; height: 250px; z-index: 3;
+  transition: transform 1.4s var(--ease), opacity .5s ease, filter .8s ease; }
+.envIn { position: absolute; inset: 0; border-radius: 18px; background: #FFFDFB; overflow: hidden; transition: box-shadow .8s ease;
+  box-shadow: 0 30px 60px rgba(60, 20, 40, .18), 0 0 0 1px rgba(0, 0, 0, .04); }
+.envIn svg { position: absolute; inset: 0; }
+.envIn .seal { position: absolute; left: 161px; top: 112px; width: 58px; height: 58px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #FFD3DE, #FF5C86 45%, #C2185B); box-shadow: 0 4px 10px rgba(194, 24, 91, .35); }
+.envIn .lbl { position: absolute; left: 28px; bottom: 20px; font-size: 22px; font-weight: 650; color: var(--ink); }
+#s-anna .env { opacity: 0; transform: translate(1300px, -260px) rotate(24deg); }
+#s-anna.s2 .env { opacity: 1; transform: rotate(-5deg); }
+#s-anna.s3 .env { transform: translate(-540px, 40px) rotate(-16deg) scale(.68); filter: saturate(.25); }
+#s-anna.s3 .m0 { opacity: 0; } #s-anna.s3 .m1 { opacity: 1; }
+
+.bubble { position: absolute; z-index: 4; padding: 30px 42px; border-radius: 40px; background: #fff; white-space: nowrap;
+  box-shadow: 0 24px 60px rgba(60, 20, 60, .14); font-size: 46px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.bubble::after { content: ""; position: absolute; left: -12px; bottom: 36px; width: 36px; height: 36px; background: #fff; border-radius: 6px; transform: rotate(45deg); }
+
+/* ---------------------------------------------------------------- later / diagnosis */
+.stack { position: absolute; left: 0; right: 0; top: 260px; height: 320px; text-align: center; }
+.stack > * { position: absolute; left: 0; right: 0; top: 0; }
+.strip { position: absolute; left: 175px; top: 690px; width: 1570px; height: 140px; }
+.cell { position: absolute; top: 0; width: 52px; height: 52px; border-radius: 14px; border: 2px solid #2C2C2E; display: grid; place-items: center;
+  transition: background-color .35s ease, border-color .35s ease, box-shadow .6s ease; transition-delay: calc(var(--j, 0) * var(--m, 70ms)); }
+.cell.c0 { border-color: #FF375F; }
+.cell.c0 svg { width: 28px; height: 28px; }
+.s1 .cell.g1, .s2 .cell.g2, .s3 .cell.g3 { background: #48484A; border-color: #48484A; }
+.s3 .cell.dx { background: #FF375F; border-color: #FF375F; box-shadow: 0 0 44px rgba(255, 55, 95, .85); }
+.slab { position: absolute; top: 74px; transform: translateX(-50%); font-size: 24px; font-weight: 550; color: var(--ink2); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- who: 100 women, 19 attend; the model sorts them, support follows */
+.wd { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; background-color: #E6E6EB; transform: translate(var(--x0), var(--y0));
+  transition: transform 1.4s var(--ease), background-color .5s ease; transition-delay: var(--dl), 0s; }
+.s0 .wd.on { background-color: #E0245E; transition-delay: var(--dl), calc(.7s + var(--i) * 75ms); }
+.s1 .wd { transform: translate(var(--x1), var(--y1)); }
+.glab, .legend { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.glab { font-size: 36px; font-weight: 700; letter-spacing: -.02em; }
+.legend { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 550; color: var(--ink2); }
+.legend .ico:last-of-type { margin-right: 6px; }
+.ico { width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+  box-shadow: 0 6px 16px rgba(60, 20, 60, .14), 0 0 0 1px rgba(0, 0, 0, .04); }
+.ico svg { width: 24px; height: 24px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ico.msg svg { stroke: #E0245E; } .ico.mail svg { stroke: #7C5CFF; } .ico.tel svg { fill: #0E8A86; stroke: none; }
+.fly { position: absolute; inset: 0; pointer-events: none; }
+.fly .ico { position: absolute; left: 0; top: 0; width: 38px; height: 38px; }
+.fly .ico svg { width: 20px; height: 20px; }
+.sorb { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+.sorb .orb { width: 72px; height: 72px; }
+
+/* ---------------------------------------------------------------- survival */
+.cols { position: absolute; left: 190px; top: 365px; width: 1540px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 80px; text-align: center; }
+.col svg { width: 230px; height: 230px; display: block; margin: 0 auto; }
+.col .num { font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 1; margin-top: 18px; }
+.col .num small { font-size: .45em; letter-spacing: 0; margin-left: 6px; }
+.col .cl { font-size: 40px; font-weight: 650; margin-top: 10px; letter-spacing: -.02em; }
+#s-driv.s1 .c2.in, #s-driv.s1 .c3.in { opacity: .2; }
+
+/* ---------------------------------------------------------------- phone */
+.phone { position: absolute; width: 414px; height: 868px; border-radius: 62px; background: #1A1A1E;
+  box-shadow: inset 0 0 0 2px #3B3B42, 0 50px 100px rgba(50, 20, 70, .25), 0 14px 28px rgba(0, 0, 0, .12); }
+.scr { position: absolute; left: 12px; top: 12px; width: 390px; height: 844px; border-radius: 50px; overflow: hidden; background: #000; isolation: isolate; }
+.island { position: absolute; left: 135px; top: 11px; width: 120px; height: 34px; border-radius: 17px; background: #000; z-index: 20; }
+.layer { position: absolute; inset: 0; transition: opacity .6s ease, transform .8s var(--ease), translate .8s var(--ease); }
+.sb { position: absolute; left: 0; top: 0; width: 390px; height: 50px; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 30px 0 46px; font-size: 16px; font-weight: 650; color: #1D1D1F; }
+.sb svg { height: 13px; }
+.lock .sb, .call .sb { color: #fff; }
+.lock { background: radial-gradient(110% 70% at 15% 5%, #FF6F91 0%, transparent 60%), radial-gradient(100% 70% at 95% 85%, #7C5CFF 0%, transparent 62%),
+  linear-gradient(180deg, #43204F, #1B1426); color: #fff; text-align: center; }
+.ldate { position: absolute; top: 108px; width: 100%; font-size: 20px; font-weight: 550; opacity: .9; }
+.ltime { position: absolute; top: 132px; width: 100%; font-size: 96px; font-weight: 650; letter-spacing: -.02em; line-height: 1; }
+.notif { position: absolute; left: 12px; top: 290px; width: 366px; padding: 13px 14px; border-radius: 24px; background: rgba(255, 255, 255, .86);
+  backdrop-filter: blur(20px); display: flex; gap: 12px; align-items: flex-start; text-align: left; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.notif .ic { flex: none; width: 40px; height: 40px; border-radius: 10px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); }
+.notif .ic i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 30% 28%, #FFC2D1, #FF4D79 60%, #C2185B); }
+.notif .tx { flex: 1; font-size: 15px; line-height: 1.32; color: #111; }
+.notif .tx b { display: flex; justify-content: space-between; font-weight: 650; }
+.notif .tx b small { font-weight: 450; color: #6E6E73; font-size: 13px; }
+.tap { position: absolute; left: 195px; top: 340px; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+  background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 3px rgba(255, 255, 255, .9); opacity: 0; }
+@keyframes tap { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+.app, .slotL { background: var(--bg); }
+.appview { position: absolute; left: 0; top: 44px; width: 390px; height: 800px; overflow: hidden; background: #FBFBFD; }
+.appview img { position: absolute; left: 0; top: 0; width: 390px; display: block; }
+.navpin { position: absolute; left: 0; top: 44px; width: 390px; height: 56px; background: url(img/web_home.jpg) 0 0 / 390px auto no-repeat; }
+#s-zprava .app { opacity: 0; transform: scale(.9); }
+#s-zprava.s1 .app { opacity: 1; transform: none; transition-delay: .35s; }
+#s-zprava.s1 .tap { animation: tap .7s ease-out; }
+#s-zprava .appimg { transition: transform 1.8s var(--ease); }
+#s-zprava.s1 .appimg { transform: translateY(-700px); transition-delay: 1.6s; }
+#s-zprava.s2 .appimg { transform: translateY(-1490px); transition-delay: 0s; }
+#s-zprava .slotL { translate: 100% 0; }
+#s-zprava.s3 .slotL { translate: 0 0; }
+
+.path { position: absolute; display: flex; align-items: center; gap: 18px; font-size: 30px; font-weight: 650; color: var(--ink3); }
+.path i { width: 46px; height: 3px; border-radius: 2px; background: var(--line); }
+.path span { transition: color .6s ease; }
+.path .on, #s-hovor .p2, #s-hovor.s3 .p3 { color: var(--accent); }
+.q { font-size: 56px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; margin-bottom: 26px; white-space: nowrap; }
+#s-zprava.s2 .q1, #s-zprava.s3 .q1, #s-zprava.s3 .q2 { color: var(--ink3); }
+
+/* the call */
+.call { background: linear-gradient(180deg, #2B1F45 0%, #17121F 72%); color: #fff; text-align: center; }
+.call .lab { position: absolute; top: 112px; width: 100%; font-size: 18px; color: rgba(255, 255, 255, .72); display: flex; gap: 8px; justify-content: center; align-items: center; }
+.call .lab span { font-size: 13px; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, .16); color: #fff; }
+.call .who { position: absolute; top: 142px; width: 100%; font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+.call .sub { position: absolute; top: 190px; width: 100%; font-size: 17px; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
+.corb { position: absolute; left: 130px; top: 300px; width: 130px; height: 130px; }
+.corb .orb { position: absolute; inset: 0; }
+.corb i { position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 55, 95, .22); animation: ripple 2.4s ease-out infinite; }
+.corb i:nth-child(2) { animation-delay: -1.2s; }
+@keyframes ripple { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.1); opacity: 0; } }
+.wave { position: absolute; left: 0; right: 0; top: 478px; height: 64px; display: flex; justify-content: center; align-items: center; gap: 5px; }
+.wave i { width: 5px; height: 64px; border-radius: 3px; background: linear-gradient(#FF9DB5, #FF375F); transform: scaleY(.12);
+  animation: wv .7s ease-in-out infinite alternate; }
+@keyframes wv { from { transform: scaleY(.1); } to { transform: scaleY(var(--m, .8)); } }
+.cbtn { position: absolute; bottom: 92px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; }
+.cbtn svg { width: 34px; height: 34px; fill: #fff; }
+.cbtn small { position: absolute; top: 88px; font-size: 15px; color: rgba(255, 255, 255, .8); white-space: nowrap; }
+.cbtn.no { background: #FF453A; } .cbtn.no svg { transform: rotate(135deg); }
+.cbtn.yes { background: #30D158; animation: ring 1.4s ease-in-out infinite; }
+@keyframes ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, .6); } 50% { box-shadow: 0 0 0 18px rgba(48, 209, 88, 0); } }
+.book { position: absolute; left: 16px; right: 16px; top: 556px; padding: 18px 20px; border-radius: 22px; background: #fff; color: #1D1D1F; text-align: left;
+  opacity: 0; translate: 0 60px; transition: opacity .6s ease .3s, translate .9s var(--ease) .3s; box-shadow: 0 20px 40px rgba(0, 0, 0, .3); }
+.book .bt { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 650; color: #0E8A86; }
+.book .bt svg { width: 20px; height: 20px; }
+.book .bd { font-size: 22px; font-weight: 750; margin-top: 6px; letter-spacing: -.01em; }
+.book .bs { font-size: 14px; color: #6E6E73; margin-top: 4px; }
+#s-hovor .callIn, #s-hovor .callOn { opacity: 0; }
+#s-hovor.s1 .callIn { opacity: 1; }
+#s-hovor.s2 .callIn { opacity: 0; }
+#s-hovor.s2 .callOn { opacity: 1; }
+#s-hovor.s3 .book { opacity: 1; translate: 0 0; }
+#s-hovor.s3 .wave { opacity: .35; transition: opacity .6s; }
+.list p { font-size: 54px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; margin-bottom: 18px; white-space: nowrap; }
+#s-hovor.s3 .list p.in { opacity: .3; }
+.tags { position: absolute; left: 352px; top: 992px; display: flex; gap: 10px; }
+.tags b { height: 50px; padding: 0 22px; border-radius: 25px; display: inline-flex; align-items: center; gap: 8px; font-size: 23px; font-weight: 650;
+  background: #fff; box-shadow: 0 6px 18px rgba(60, 20, 60, .10); white-space: nowrap; }
+.tags b.ok { background: var(--teal); color: #fff; }
+.tags svg { width: 22px; height: 22px; }
+
+/* ---------------------------------------------------------------- later -> Thursday */
+.oldw { position: absolute; left: 0; right: 0; top: 430px; text-align: center; transition: transform 1s var(--ease); }
+#s-ctvrtek.s1 .oldw { transform: translateY(-150px); }
+.old { position: relative; display: inline-block; font-size: 110px; font-weight: 750; letter-spacing: -.04em; transition: color .6s ease .2s; }
+.old::after { content: ""; position: absolute; left: -2%; top: 55%; width: 0; height: 9px; border-radius: 5px; background: var(--accent); transition: width .7s var(--ease) .1s; }
+#s-ctvrtek.s1 .old { color: var(--ink3); }
+#s-ctvrtek.s1 .old::after { width: 104%; }
+.bk { display: inline-flex; align-items: center; gap: 14px; height: 76px; padding: 0 34px; border-radius: 38px; background: #fff; font-size: 32px; font-weight: 650;
+  box-shadow: 0 14px 34px rgba(60, 20, 60, .10), 0 0 0 1px rgba(0, 0, 0, .03); }
+.bk svg { width: 32px; height: 32px; }
+
+/* ---------------------------------------------------------------- back to Anna */
+#s-navrat .anna { left: 900px; filter: grayscale(.85); opacity: .92; }
+#s-navrat .env { left: 990px; transform: rotate(-5deg); filter: saturate(.25); }
+#s-navrat.s0 .env { transform: translate(-470px, 40px) rotate(-16deg) scale(.68); transition-delay: 1.3s; }
+#s-navrat.s1 .env { filter: none; }
+#s-navrat.s1 .envIn { box-shadow: 0 0 0 6px rgba(255, 45, 85, .55), 0 0 110px rgba(255, 45, 85, .65); }
+#s-navrat .bubble { filter: grayscale(1); }
+#s-navrat .vig { position: absolute; inset: 0; background: radial-gradient(60% 70% at 40% 85%, transparent 0%, rgba(240, 240, 244, .7) 100%); opacity: 0; transition: opacity 1s ease .3s; z-index: 5; pointer-events: none; }
+#s-navrat.s1 .vig { opacity: 1; }
+#s-navrat .tx { z-index: 6; }
+
+/* ---------------------------------------------------------------- closing */
+#stars { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+/* the outro: Anna's light becomes the MammoInvite orb, the name glides into a top bar, the prototype rises in
+   (ported from presentation/elevator-pitch) */
+.lockorb { position: absolute; left: 860px; top: 200px; width: 200px; height: 200px; opacity: 0; transform: scale(.06);
+  transition: opacity .8s ease .2s, transform 1.6s var(--ease) .2s; }
+.lockorb .orb { width: 200px; height: 200px; }
+#s-zaver.s2 .lockorb { opacity: 1; transform: none; }
+#s-zaver.s3 .lockorb { transform: translate(var(--sx), var(--sy)) scale(.3); transition: transform 1.5s cubic-bezier(.65, 0, .35, 1); }
+.wm { display: inline-block; font-size: 136px; font-weight: 750; letter-spacing: -.04em; line-height: 1.1; transition: transform 1.5s cubic-bezier(.65, 0, .35, 1); }
+#s-zaver.s3 .wm { transform: translate(var(--tx), var(--ty)) scale(.42); }
+.r.rv { translate: 0 0; transform: perspective(1800px) rotateX(34deg) translateY(200px) scale(.9);
+  transition: opacity 1s ease var(--d, 0s), transform 1.7s var(--ease) var(--d, 0s), filter 1s ease var(--d, 0s); }
+.r.rv.in { transform: none; }
+.laptop { position: absolute; left: 120px; top: 300px; width: 880px; }
+.lp-screen { position: relative; overflow: hidden; width: 880px; height: 566px; border-radius: 26px 26px 0 0; background: #0D0D0F; padding: 16px 16px 18px;
+  box-shadow: inset 0 0 0 2px #3A3A3E, 0 50px 120px rgba(0, 0, 0, .7); }
+.lp-screen img { width: 100%; height: 100%; object-fit: cover; object-position: top left; border-radius: 8px; display: block; }
+.lp-base { position: relative; width: 1000px; margin-left: -60px; height: 24px; border-radius: 2px 2px 26px 26px; background: linear-gradient(180deg, #6A6A70, #2A2A2D); }
+.lp-base::before { content: ""; position: absolute; left: 50%; top: 0; width: 160px; height: 9px; margin-left: -80px; border-radius: 0 0 10px 10px; background: #3A3A3E; }
+.mph { position: absolute; left: 1080px; top: 290px; width: 300px; height: 610px; border-radius: 56px; padding: 10px; background: #1A1A1E;
+  box-shadow: inset 0 0 0 2px #3B3B42, 0 50px 120px rgba(0, 0, 0, .7); }
+.mscr { position: relative; width: 100%; height: 100%; border-radius: 46px; overflow: hidden; background: #FBFBFD; }
+.mscr img { position: absolute; left: 0; top: 40px; width: 100%; display: block; }
+.misl { position: absolute; top: 12px; left: 50%; width: 86px; height: 24px; margin-left: -43px; border-radius: 12px; background: #000; z-index: 3; }
+.voice { position: absolute; left: 1450px; top: 290px; width: 350px; height: 610px; border-radius: 56px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)); border: 1px solid rgba(255, 255, 255, .12); }
+.voice .orb { width: 150px; height: 150px; }
+.vwave { display: flex; align-items: center; justify-content: center; gap: 5px; width: 260px; height: 80px; }
+.vwave i { width: 5px; height: 80px; border-radius: 3px; background: linear-gradient(#FF9DB5, #FF375F); transform: scaleY(.12); animation: wv .7s ease-in-out infinite alternate; }
+.voice .who { font-size: 24px; font-weight: 700; color: var(--ink2); }
+.voice .who em { font-style: normal; font-size: 16px; padding: 3px 9px; border-radius: 7px; background: rgba(255, 255, 255, .14); color: #fff; margin-left: 8px; vertical-align: 3px; }
+.cap3 { position: absolute; top: 938px; text-align: center; }
+.cap3 b { display: block; font-size: 34px; font-weight: 700; letter-spacing: -.015em; }
+.cap3 span { display: block; font-size: 24px; font-weight: 500; color: var(--ink2); margin-top: 6px; }
+.sheen { position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
+#s-zaver.s3 .sheen { animation: sheen 1.4s cubic-bezier(.65, 0, .35, 1) calc(var(--d, 0s) + 1.6s) both; }
+@keyframes sheen { to { transform: translateX(120%); } }
+
+/* ---------------------------------------------------------------- chrome: notes, presenter, hint */
+#ov { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; z-index: 50; display: none; padding: 16px 28px 20px;
+  background: rgba(18, 18, 20, .93); color: #EDEDED; font: 20px/1.45 Inter, system-ui, sans-serif; backdrop-filter: blur(12px); }
+body.ov #ov { display: block; }
+#ov header { display: flex; gap: 22px; align-items: baseline; color: #8E8E93; font-size: 16px; margin-bottom: 6px; }
+#ov header b { color: #fff; font-size: 26px; font-variant-numeric: tabular-nums; }
+.np p { margin: 0 0 8px; color: #8E8E93; }
+.np p.now { color: #fff; }
+.np p.past { color: #555; }
+.np em { color: #FF8FAB; font-style: normal; }
+#black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s ease; z-index: 40; }
+body.black #black { opacity: 1; }
+#hint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; padding: 10px 18px; border-radius: 12px; background: rgba(0, 0, 0, .74);
+  color: #fff; font: 15px Inter, system-ui, sans-serif; white-space: nowrap; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+#hint.show { opacity: 1; }
+.tm.warn { color: #FFB340 !important; } .tm.over { color: #FF453A !important; }
+
+#pv { display: none; }
+body.presenter { background: #111; overflow: auto; cursor: default; }
+body.presenter #deck, body.presenter #hint { display: none; }
+body.presenter #pv { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; padding: 26px 40px; gap: 18px; color: #EDEDED; font-family: Inter, system-ui, sans-serif; }
+#pv header { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
+#pv .tm { font-size: 64px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#pv .goal { font-size: 22px; color: #8E8E93; }
+#pv .info { font-size: 22px; color: #A1A1A6; flex: 1; }
+#pv .info b { color: #fff; }
+#pv button { font: 600 18px Inter, system-ui, sans-serif; padding: 10px 16px; border-radius: 12px; border: 1px solid #3A3A3C; background: #1C1C1E; color: #fff; cursor: pointer; }
+#pv .np { font-size: 34px; line-height: 1.45; overflow: auto; }
+#pv .np p { margin-bottom: 18px; }
+#pv footer { font-size: 22px; color: #8E8E93; border-top: 1px solid #2C2C2E; padding-top: 14px; }
+#pv footer b { color: #D1D1D6; }
+</style>
+</head>
+<body>
+<div id="deck">
+
+<!-- ============================================================ 1 · Anna -->
+<section class="slide" id="s-anna" data-steps="3" data-label="Anna" data-time="0:00–0:17">
+  <div class="bg"><i class="blob" style="left:-240px;top:-320px;width:1000px;height:1000px;background:#FFD3DE"></i><i class="blob" style="right:-300px;bottom:-380px;width:1100px;height:1100px;background:#E6DEFF;animation-delay:-7s"></i></div>
+  <div class="abs r" style="left:150px;top:380px;--d:.25s"><div class="mega">Anna</div><div class="lead" style="margin-top:18px">47 let</div></div>
+  <div class="chip r" data-in="1" style="left:160px;top:200px;--d:.55s;--rot:-3deg;--c:#8B6CFF;--fd:-1s"><b>St</b> Rodičovská schůzka</div>
+  <div class="chip r" data-in="1" style="left:1210px;top:190px;--d:0s;--rot:2deg;--c:#FF2D55;--fd:-2s"><b>7:30</b> Děti do školy</div>
+  <div class="chip r" data-in="1" style="left:1350px;top:350px;--d:.12s;--rot:-2deg;--c:#E8912D;--fd:-4s"><b>9:00</b> Porada</div>
+  <div class="chip r" data-in="1" style="left:1290px;top:515px;--d:.24s;--rot:3deg;--c:#0E8A86;--fd:-3s"><b>12:30</b> Prezentace pro klienta</div>
+  <div class="chip r" data-in="1" style="left:1380px;top:685px;--d:.36s;--rot:-2deg;--c:#FF2D55;--fd:-5s"><b>16:00</b> Mamka k doktorovi</div>
+  <div class="chip r" data-in="1" style="left:1290px;top:850px;--d:.48s;--rot:2deg;--c:#8B6CFF;--fd:-6s"><b>18:30</b> Volejbal</div>
+  <div class="chip r" data-in="1" style="left:250px;top:720px;--d:.6s;--rot:2deg;--c:#E8912D;--fd:-2.5s"><b>So</b> Narozeniny Petry</div>
+  <div class="chip r" data-in="1" style="left:140px;top:870px;--d:.7s;--rot:-2deg;--c:#0E8A86;--fd:-4.5s"><b>21:00</b> E-maily</div>
+  <div class="anna r" style="--d:.05s"></div>
+  <div class="env"><div class="envIn"></div></div>
+  <div class="bubble r" data-in="3" style="left:1110px;top:300px;--d:.8s">Cítím se dobře.<br>Udělám to <span class="grad">později.</span></div>
+  <aside class="notes">
+    <p data-s="0">Predstavte si Annu.</p>
+    <p data-s="1">Cíti sa zdravá. Je aktívna. Kalendár má plný a&nbsp;vždy ju niekto potrebuje.</p>
+    <p data-s="2">Keď jej príde pozvánka na mamografiu…</p>
+    <p data-s="3">…odloží ju. „Cítim sa dobre. Urobím to neskôr.“</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 2 · later -> diagnosis -->
+<section class="slide dark" id="s-pozdeji" data-steps="4" data-label="Později" data-time="0:17–0:37">
+  <div class="stack">
+    <div class="h1 r" data-out="1" style="--d:.2s">Později.</div>
+    <div class="h1 r" data-in="1" data-out="2">Příští měsíc.</div>
+    <div class="h1 r" data-in="2" data-out="3">Příští rok.</div>
+    <div class="r" data-in="3" data-out="4" style="top:-30px;--d:1.1s"><div class="kicker" style="color:var(--ink2)">Diagnóza</div><div class="h1" style="color:var(--accent);margin-top:10px">Pokročilé stadium.</div></div>
+  </div>
+  <div class="strip r" data-out="4" style="--d:.45s"></div>
+  <div class="abs center h2 r" data-in="4" style="top:350px;--d:.5s;font-size:124px">Jak jsme mohli Annu<br>zastihnout <span class="grad">dřív?</span></div>
+  <aside class="notes">
+    <p data-s="0">Lenže z&nbsp;„neskôr“…</p>
+    <p data-s="1">…je budúci mesiac.</p>
+    <p data-s="2">Potom budúci rok.</p>
+    <p data-s="3">Keď Anne konečne stanovia diagnózu, rakovina je už v&nbsp;pokročilom štádiu. <em>[pauza, nechajte to doznieť]</em></p>
+    <p data-s="4">Naše riešenie sa začína otázkou: ako sme mohli Annu zastihnúť skôr?</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 3 · message + webapp -->
+<section class="slide" id="s-zprava" data-steps="3" data-label="Zpráva" data-time="0:37–1:04">
+  <div class="bg"><i class="blob" style="left:-300px;top:-200px;width:1000px;height:1000px;background:#FFD9E2"></i><i class="blob" style="right:-200px;bottom:-400px;width:900px;height:900px;background:#E9E2FF;animation-delay:-5s"></i></div>
+  <div class="phone r" style="left:330px;top:106px">
+    <div class="scr">
+      <div class="layer lock">
+        <div class="sb"></div>
+        <div class="ldate">pátek 16. října</div><div class="ltime">9:41</div>
+        <div class="notif r" style="--d:1s"><div class="ic"><i></i></div><div class="tx"><b>Pár minut pro sebe <small>teď</small></b>Anno, mamografie je pro vás zdarma. Proč jít, i&nbsp;když se cítíte dobře?</div></div>
+        <div class="tap"></div>
+      </div>
+      <div class="layer app"><div class="sb"></div><div class="appview"><img class="appimg" src="img/web_home.jpg" alt=""></div><div class="navpin"></div></div>
+      <div class="layer slotL"><div class="sb"></div><div class="appview"><img src="img/web_slot.png" alt=""></div></div>
+      <div class="island"></div>
+    </div>
+  </div>
+  <div class="path r" style="left:960px;top:175px;--d:.1s"><span class="on">Zpráva</span><i></i><span>Hovor</span><i></i><span>Termín</span></div>
+  <div class="abs h2 r" style="left:956px;top:262px;--d:.2s">Krátce a&nbsp;jasně.</div>
+  <div class="abs" style="left:960px;top:452px">
+    <p class="q q1 r" data-in="1" style="--d:.2s">„Proč jít, když se cítím zdravá?“</p>
+    <p class="q q2 r" data-in="2">„Co mě na vyšetření čeká?“</p>
+    <p class="q q3 r" data-in="3">„Jak se objednám?“</p>
+  </div>
+  <div class="pill r" data-in="3" style="left:960px;top:800px;--d:.7s;background:var(--accent)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Objednání na pár kliknutí</div>
+  <aside class="notes">
+    <p data-s="0">Preto sme vytvorili službu Pár minut pro sebe. Žena s&nbsp;nárokom na skríning dostane správu, ktorá stručne a&nbsp;jasne vyvracia najčastejšie mýty.</p>
+    <p data-s="1">„Prečo ísť, keď sa cítim zdravá?“ Pretože keď sa nádor zachytí včas, po piatich rokoch žije takmer každá žena.</p>
+    <p data-s="2">„Čo ma na vyšetrení čaká?“</p>
+    <p data-s="3">„Ako sa objednám?“ Objednať sa môže hneď, na pár kliknutí.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 4 · the call -->
+<section class="slide" id="s-hovor" data-steps="3" data-label="Hovor" data-time="1:04–1:30">
+  <div class="bg"><i class="blob" style="left:-300px;top:-300px;width:1000px;height:1000px;background:#E6DEFF"></i><i class="blob" style="right:-300px;bottom:-400px;width:1000px;height:1000px;background:#FFDCE4;animation-delay:-6s"></i></div>
+  <div class="phone r" style="left:330px;top:106px">
+    <div class="scr">
+      <div class="layer lock">
+        <div class="sb" data-time="17:05"></div>
+        <div class="ldate">pondělí 19. října</div><div class="ltime">17:05</div>
+        <div class="notif"><div class="ic"><i></i></div><div class="tx"><b>Pár minut pro sebe <small>před 3 dny</small></b>Anno, mamografie je pro vás zdarma. Proč jít, i&nbsp;když se cítíte dobře?</div></div>
+      </div>
+      <div class="layer call callIn">
+        <div class="sb" data-time="17:05"></div>
+        <div class="lab">Příchozí hovor</div><div class="who">Pár minut pro sebe</div><div class="sub">AI asistentka · mamografie</div>
+        <div class="corb"><i></i><i></i><div class="orb"></div></div>
+        <div class="cbtn no" style="left:56px"><svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg><small>Odmítnout</small></div>
+        <div class="cbtn yes" style="right:56px"><svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg><small>Přijmout</small></div>
+      </div>
+      <div class="layer call callOn">
+        <div class="sb" data-time="17:05"></div>
+        <div class="lab">Hovor <span>AI</span></div><div class="who">Pár minut pro sebe</div><div class="sub" id="calltime">00:00</div>
+        <div class="corb"><i></i><i></i><div class="orb"></div></div>
+        <div class="wave"></div>
+        <div class="book"><div class="bt"><svg viewBox="0 0 24 24" fill="none" stroke="#0E8A86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Termín je zarezervovaný</div><div class="bd">čtvrtek 29. října, 8:20</div><div class="bs">Nemocnice Blansko · SMS připomínka den předem</div></div>
+        <div class="cbtn no" style="left:157px;bottom:40px"><svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div>
+      </div>
+      <div class="island"></div>
+    </div>
+  </div>
+  <div class="tags"><b class="r" style="--d:.4s">Anna</b><b class="ok r" data-in="3" style="--d:1s"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>objednaná</b></div>
+  <div class="path r" style="left:960px;top:175px;--d:.1s"><span>Zpráva</span><i></i><span class="p2">Hovor</span><i></i><span class="p3">Termín</span></div>
+  <div class="abs h2 r" data-out="1" style="left:956px;top:262px;--d:.2s;color:var(--ink2)">Bez odezvy?</div>
+  <div class="abs h2 r" data-in="1" style="left:956px;top:262px;--d:.25s">Zavoláme.</div>
+  <div class="abs r" data-in="1" style="left:962px;top:390px;--d:.6s;font-size:30px;font-weight:500;color:var(--ink2)">AI asistentka · na přání předá hovor člověku</div>
+  <div class="abs list" style="left:960px;top:500px">
+    <p class="r" data-in="2">Zeptá se.</p>
+    <p class="r" data-in="2" style="--d:.6s">Svěří se s&nbsp;obavami.</p>
+    <p class="r" data-in="2" style="--d:1.2s">Najde termín, který jí sedí.</p>
+  </div>
+  <div class="abs h3 r" data-in="3" style="left:958px;top:770px;font-size:76px;--d:.6s"><span class="grad">Objednaná</span> přímo<br>během hovoru.</div>
+  <aside class="notes">
+    <p data-s="0">Ak nereaguje…</p>
+    <p data-s="1">…zavolá jej Klára, naša AI asistentka. Na požiadanie odovzdá hovor človeku.</p>
+    <p data-s="2">Žena sa môže pýtať, zveriť sa s&nbsp;obavami a&nbsp;nájsť termín, ktorý jej vyhovuje.</p>
+    <p data-s="3">A&nbsp;hlavne: ak chce prísť, Klára ju objedná priamo počas hovoru do zapojeného mamografického centra. Hovor sa končí tým, že vie, kam a&nbsp;kedy ide.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 8 · later -> Thursday -->
+<section class="slide" id="s-ctvrtek" data-steps="1" data-label="Později → čtvrtek" data-time="1:30–1:38">
+  <div class="bg"><i class="blob" style="left:50%;top:40%;width:1100px;height:700px;margin-left:-550px;background:#FFE0E8"></i></div>
+  <div class="oldw"><span class="old r" style="--d:.2s">„Udělám to později.“</span></div>
+  <div class="abs center h1 r" data-in="1" style="top:480px;--d:.65s;font-size:136px"><span class="grad">„Ve čtvrtek mám termín.“</span></div>
+  <div class="abs center r" data-in="1" style="top:720px;--d:1.2s"><span class="bk"><svg viewBox="0 0 24 24" fill="none" stroke="#0E8A86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Čtvrtek 29. října · 8:20 · Nemocnice Blansko</span></div>
+  <aside class="notes">
+    <p data-s="0">Pre ženu ako Anna sa tak z&nbsp;„urobím to neskôr“…</p>
+    <p data-s="1">…môže stať „vo štvrtok mám termín“.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 6 · not the only one -> who needs more than a letter -->
+<section class="slide" id="s-komu" data-steps="2" data-label="Komu pomoci" data-time="1:38–2:07">
+  <div class="bg"><i class="blob" style="right:-260px;top:-300px;width:900px;height:900px;background:#FFE0E8"></i><i class="blob" style="left:-300px;bottom:-420px;width:900px;height:900px;background:#E4F3F2;animation-delay:-8s"></i></div>
+  <div class="wdots abs r" style="inset:0;--d:.1s"></div>
+  <div class="abs" style="left:1010px;top:250px">
+    <div class="kicker r" data-out="1" style="--d:.2s">Anna není jediná.</div>
+    <div class="mega r" data-out="1" style="--d:.3s;font-size:300px;margin-top:6px"><span class="grad"><span class="cnt" data-to="19">19</span><span style="font-size:.5em;letter-spacing:0">&nbsp;%</span></span></div>
+    <div class="lead r" data-out="1" style="--d:.45s;margin-top:22px">pozvánek vede do roka<br>k&nbsp;vyšetření.</div>
+  </div>
+  <div class="foot r" data-out="1" style="--d:.8s">Data VZP: 1,34 mil. pozvánek z&nbsp;let 2020–2024; mamografie do 12 měsíců po pozvání.</div>
+  <div class="abs center h2 r" data-in="1" style="top:96px;font-size:92px;--d:.5s">Víme, komu pozvánka nestačí.</div>
+  <div class="glab gr r" data-in="1" style="top:728px;--d:1.4s;color:var(--accent)">Přijdou po pozvánce</div>
+  <div class="glab gg r" data-in="1" style="top:728px;--d:1.5s;color:var(--ink2)">Pozvánka nestačí</div>
+  <div class="sorb r" data-in="2" style="top:318px"><div class="orb"></div></div>
+  <div class="legend gr r" data-in="2" style="top:796px;--d:.3s"><span class="ico msg"></span>zpráva</div>
+  <div class="legend gg r" data-in="2" style="top:796px;--d:.45s"><span class="ico msg"></span><span class="ico mail"></span><span class="ico tel"></span>zpráva · e-mail · hovor</div>
+  <div class="fly"></div>
+  <div class="foot r" data-in="1" style="--d:1.7s">Ilustrace. Model na 1,34 mil. pozvánkách VZP, ověřený na ženách, které při učení neviděl (ROC AUC 0,84): v&nbsp;nejvyšší desetině předpovědi přijde 68&nbsp;%, v&nbsp;nejnižší 1,5&nbsp;%.</div>
+  <aside class="notes">
+    <p data-s="0">Anna však nie je jediná. Z&nbsp;1,3 milióna pozvánok vedie do roka k&nbsp;vyšetreniu len zhruba každá piata.</p>
+    <p data-s="1">Náš model z&nbsp;týchto dát vopred odhadne, ktoré ženy prídu a&nbsp;ktorým pozvánka nestačí. <em>(Na otázku: obrázok je zjednodušený; v&nbsp;najvyššej desatine predpovede príde 68 %, v&nbsp;najnižšej 1,5 %, ROC AUC 0,84.)</em></p>
+    <p data-s="2">Ženám, ktoré prídu, stačí krátka správa. Ostatným dáme podporu navyše: správu, e-mail aj hovor. Drahšia pomoc tak smeruje len tam, kde naozaj chýba.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ 7 · back to Anna -->
+<section class="slide" id="s-navrat" data-steps="1" data-label="Zpět k Anně" data-time="2:07–2:17">
+  <div class="bg"><i class="blob" style="left:-240px;top:-320px;width:1000px;height:1000px;background:#ECE8EE"></i><i class="blob" style="right:-300px;bottom:-380px;width:1100px;height:1100px;background:#E9E7F2"></i></div>
+  <div class="anna r" style="--d:.05s"></div>
+  <div class="env"><div class="envIn"></div></div>
+  <div class="bubble r" style="left:1330px;top:300px;--d:2.3s">Cítím se dobře.<br>Udělám to později.</div>
+  <div class="vig"></div>
+  <div class="abs h2 r tx" data-in="1" style="left:150px;top:360px;font-size:104px">Tuhle chvíli<br>chceme <span class="grad">změnit.</span></div>
+  <aside class="notes">
+    <p data-s="0">Spomeňte si na Annu, ako otvára pozvánku a&nbsp;odkladá ju.</p>
+    <p data-s="1">Práve túto chvíľu chceme zmeniť. <em>[pauza]</em></p>
+  </aside>
+</section>
+
+<!-- ============================================================ 8 · closing: Anna's light -> thousands -> MammoInvite -> the prototype -->
+<section class="slide dark" id="s-zaver" data-steps="3" data-label="Závěr" data-time="2:17–2:43">
+  <canvas id="stars" width="3840" height="2160"></canvas>
+  <div class="abs center h2 r" data-out="2" style="top:390px;--d:.5s;font-size:104px">Annin příběh už nezměníme.</div>
+  <div class="abs center h3 r" data-in="1" data-out="2" style="top:560px;--d:1.4s;font-size:70px;line-height:1.18">Ale můžeme změnit budoucnost<br><span class="grad">tisíců žen, jako je ona.</span></div>
+  <div class="lockorb"><div class="orb"></div></div>
+  <div class="abs center r" data-in="2" style="top:470px;--d:.7s"><span class="wm">MammoInvite</span></div>
+  <div class="abs center h2 r" data-in="3" style="top:150px;font-size:84px;--d:1.1s">Jsme připraveni <span class="grad">na pilot.</span></div>
+  <div class="laptop r rv" data-in="3" style="--d:1.4s"><div class="lp-screen"><img src="img/planner.jpg" alt=""><span class="sheen"></span></div><div class="lp-base"></div></div>
+  <div class="mph r rv" data-in="3" style="--d:1.7s"><div class="mscr"><i class="misl"></i><img src="img/web_top.jpg" alt=""><span class="sheen"></span></div></div>
+  <div class="voice r rv" data-in="3" style="--d:2s"><div class="orb"></div><div class="vwave"></div><div class="who">Klára<em>AI</em></div></div>
+  <div class="cap3 r" data-in="3" style="left:120px;width:880px;--d:2.4s"><b>Plánovač pozvánek pro VZP</b><span>model ohodnotí každou ženu a&nbsp;navrhne zásah</span></div>
+  <div class="cap3 r" data-in="3" style="left:1030px;width:400px;--d:2.6s"><b>Web pro ženy</b><span>obavy a&nbsp;objednání</span></div>
+  <div class="cap3 r" data-in="3" style="left:1425px;width:400px;--d:2.8s"><b>Hlasová asistentka</b><span>česky, 75 center z&nbsp;mamo.cz</span></div>
+  <aside class="notes">
+    <p data-s="0">Annin príbeh už nezmeníme.</p>
+    <p data-s="1">Ale môžeme zmeniť budúcnosť tisícov žien, ako je ona.</p>
+    <p data-s="2">Toto je MammoInvite.</p>
+    <p data-s="3">Cez víkend sme postavili funkčný prototyp: plánovač pozvánok pre VZP, web pre ženy a&nbsp;hlasovú asistentku Kláru, ktorá pracuje s&nbsp;dátami skutočných mamografických centier. Sme pripravení na pilot. Ďakujeme.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ mimo pořadí: data-skip vyřadí snímek z prezentace; smažte atribut a snímek se vrátí na své místo v kódu -->
+
+<!-- ============================================================ – · title -->
+<section data-skip class="slide dark" id="s-title" data-label="Titulní snímek" data-time="před začátkem">
+  <div class="abs center" style="top:240px"><div class="orb r" style="width:150px;height:150px;margin:0 auto"></div></div>
+  <div class="abs center h1 r" style="top:450px;--d:.15s">MammoInvite</div>
+  <div class="abs center lead r ink" style="top:640px;--d:.3s;font-size:52px;font-weight:600">Každá žena jinak. <span class="grad">Každá včas.</span></div>
+  <div class="abs center r" style="bottom:64px;--d:.5s;font-size:24px;color:var(--ink2)">Rakathon 2026</div>
+  <aside class="notes">
+    <p data-s="0"><em>Nechte na plátně, dokud vás nepředstaví.</em> Prvním klikem začíná pitch a spustí se časovač.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ – · earlier is better -->
+<section data-skip class="slide" id="s-driv" data-steps="1" data-label="Čím dřív, tím líp" data-time="0:49–1:05">
+  <div class="abs center kicker r" style="top:118px">Kolik žen žije pět let po diagnóze</div>
+  <div class="abs center h2 r" style="top:170px;--d:.1s">Čím dřív, tím líp.</div>
+  <div class="cols">
+    <div class="col c1 r" style="--d:.3s">
+      <svg viewBox="-20 -20 260 260"><circle cx="110" cy="110" r="100" fill="#FFE6EC" stroke="#FFB8C8" stroke-width="3"/><circle cx="116" cy="104" r="24" fill="#FF375F" opacity=".18"/><circle cx="116" cy="104" r="12" fill="#E0245E"/></svg>
+      <div class="num" style="color:var(--teal)"><span class="cnt" data-to="100">100</span><small>%</small></div><div class="cl">Jen v&nbsp;prsu</div>
+    </div>
+    <div class="col c2 r" style="--d:.45s">
+      <svg viewBox="-20 -20 260 260"><circle cx="110" cy="110" r="100" fill="#FFE6EC" stroke="#FFB8C8" stroke-width="3"/><circle cx="118" cy="104" r="62" fill="#FF375F" opacity=".14"/><circle cx="118" cy="104" r="14" fill="#E0245E"/><circle cx="170" cy="146" r="8" fill="#E0245E"/><circle cx="160" cy="62" r="7" fill="#E0245E"/><circle cx="74" cy="150" r="6" fill="#E0245E"/></svg>
+      <div class="num" style="color:var(--amber)"><span class="cnt" data-to="87">87</span><small>%</small></div><div class="cl">Do okolí</div>
+    </div>
+    <div class="col c3 r" style="--d:.6s">
+      <svg viewBox="-20 -20 260 260"><circle cx="110" cy="110" r="100" fill="#FFE6EC" stroke="#FFB8C8" stroke-width="3"/><circle cx="118" cy="104" r="80" fill="#FF375F" opacity=".14"/><circle cx="118" cy="104" r="15" fill="#E0245E"/><circle cx="168" cy="150" r="8" fill="#E0245E"/><circle cx="70" cy="70" r="7" fill="#E0245E"/><circle cx="228" cy="22" r="9" fill="#E0245E"/><circle cx="-6" cy="214" r="8" fill="#E0245E"/><circle cx="226" cy="216" r="7" fill="#E0245E"/></svg>
+      <div class="num" style="color:var(--accent)"><span class="cnt" data-to="33">33</span><small>%</small></div><div class="cl">Daleko od prsu</div>
+    </div>
+  </div>
+  <div class="pill r" data-in="1" style="left:420px;top:880px;transform:translateX(-50%);--d:.2s"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>Sem míří screening</div>
+  <div class="foot r" style="--d:.9s">Relativní pětileté přežití podle rozsahu nemoci při diagnóze. SEER, USA, diagnózy 2015–2021. Průměr za skupinu žen, ne předpověď pro jednu z&nbsp;nich.</div>
+  <aside class="notes">
+    <p data-s="0">Pro Annu byl pocit zdraví důvodem počkat. Přitom když se nádor zachytí, dokud je jen v&nbsp;prsu, žije po pěti letech téměř každá žena.</p>
+    <p data-s="1">A&nbsp;právě screening ho dokáže najít dřív, než přijdou příznaky.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ – · the service -->
+<section data-skip class="slide dark" id="s-sluzba" data-label="Pár minut pro sebe" data-time="1:05–1:12">
+  <div class="abs center" style="top:200px"><div class="orb r" style="width:230px;height:230px;margin:0 auto"></div></div>
+  <div class="abs center h1 r" style="top:510px;--d:.2s">Pár minut pro sebe.</div>
+  <div class="abs center lead r" style="top:705px;--d:.45s">Vysvětlí, proč na screeningu záleží.<br>A&nbsp;pomůže udělat další krok.</div>
+  <aside class="notes">
+    <p data-s="0">Proto navrhujeme službu, která vysvětlí, proč na screeningu záleží, a&nbsp;pomůže udělat další krok.</p>
+  </aside>
+</section>
+
+</div>
+
+<div id="black"></div>
+<div id="hint">→ / mezerník další · ← zpět · F celá obrazovka · N poznámky · P okno prezentujícího · B černá</div>
+<div id="ov"><header><b class="tm">0:00</b><span class="where"></span></header><div class="np"></div></div>
+<div id="pv">
+  <header><span class="tm">0:00</span><span class="goal">/ 3:00</span><span class="info"></span>
+    <button data-k="prev">◀ Zpět</button><button data-k="next">Další ▶</button><button data-k="reset">Vynulovat čas</button></header>
+  <div class="np"></div>
+  <footer></footer>
+</div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const Q = new URLSearchParams(location.search);
+const PRESENTER = Q.has("presenter"), STILL = Q.has("still");
+if (STILL) document.documentElement.classList.add("still");
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const el = (tag, cls, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; return e; };
+
+// ---------------------------------------------------------------- Anna (the flat women of presentation/video/shared.js)
+function woman(o) {
+  return `<svg class="woman" viewBox="0 0 400 560">
+  <path d="${o.hairBack}" fill="${o.hair}"/>
+  <path d="M170 262 L230 262 L236 354 C220 372 180 372 164 354 Z" fill="${o.shade}"/>
+  <path d="M40 560 C44 430 92 368 166 348 C180 372 220 372 234 348 C308 368 356 430 360 560 Z" fill="${o.top}"/>
+  ${o.extra}
+  <ellipse cx="127" cy="212" rx="12" ry="18" fill="${o.shade}"/><ellipse cx="273" cy="212" rx="12" ry="18" fill="${o.shade}"/>
+  <ellipse cx="200" cy="200" rx="74" ry="88" fill="${o.skin}"/>
+  <circle cx="165" cy="236" r="13" fill="#F07A8C" opacity=".22"/><circle cx="235" cy="236" r="13" fill="#F07A8C" opacity=".22"/>
+  <g class="eyes"><ellipse cx="172" cy="208" rx="6.5" ry="7.5" fill="#2A1D1F"/><ellipse cx="228" cy="208" rx="6.5" ry="7.5" fill="#2A1D1F"/></g>
+  <path d="M157 189 Q172 181 187 188 M213 188 Q228 181 243 189" stroke="${o.brow}" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M200 214 Q194 234 204 238" stroke="${o.shade}" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path class="m0" d="M184 258 Q200 262 216 258" stroke="#A8455A" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path class="m1" d="M178 253 Q200 274 222 253" stroke="#A8455A" stroke-width="5" stroke-linecap="round" fill="none" opacity="0"/>
+  <path d="${o.hairFront}" fill="${o.hair}"/>
+  <circle cx="126" cy="236" r="5" fill="#E8B84A"/><circle cx="274" cy="236" r="5" fill="#E8B84A"/>
+</svg>`;
+}
+const ANNA = { skin: "#F2C4A6", shade: "#DFA588", hair: "#5A3426", brow: "#3E2219", top: "#2F4B7C",
+  hairBack: "M112 210 C100 118 158 92 204 94 C262 96 302 136 292 214 C288 252 302 300 288 334 L112 334 C98 300 116 252 112 210 Z",
+  hairFront: "M124 200 C116 124 170 98 214 102 C262 106 292 146 280 200 C270 168 252 146 226 138 C200 158 160 178 124 200 Z",
+  extra: `<path d="M166 348 L200 432 L234 348 C226 360 174 360 166 348 Z" fill="#F4F1EC"/>
+    <path d="M148 354 L200 446 L170 560 M252 354 L200 446 L230 560" stroke="#22395F" stroke-width="6" stroke-linejoin="round" fill="none"/>
+    <path d="M176 360 Q200 392 224 360" fill="none" stroke="#E8B84A" stroke-width="3"/>` };
+$$(".anna").forEach((a) => (a.innerHTML = woman(ANNA)));
+$$(".envIn").forEach((e) => (e.innerHTML = `<svg viewBox="0 0 380 250"><path d="M0 0 L190 140 L380 0 Z" fill="#F7F1F3"/><path d="M6 6 L190 138 L374 6" fill="none" stroke="#ECE4E8" stroke-width="3"/></svg>
+  <div class="seal"></div><div class="lbl">Pozvánka na mamografii</div>`));
+
+// ---------------------------------------------------------------- phone status bars
+const ICONS = `<svg viewBox="0 0 74 14" fill="currentColor"><rect x="0" y="9" width="3.5" height="5" rx="1"/><rect x="5.5" y="6.5" width="3.5" height="7.5" rx="1"/><rect x="11" y="3.5" width="3.5" height="10.5" rx="1"/><rect x="16.5" y="0.5" width="3.5" height="13.5" rx="1"/>
+  <path d="M33 3.2a11 11 0 0 1 14 0l-1.6 1.7a8.6 8.6 0 0 0-10.8 0zM36.2 6.6a6.4 6.4 0 0 1 7.6 0l-1.7 1.8a4 4 0 0 0-4.2 0zM40 13.2l-2.1-2.2a3 3 0 0 1 4.2 0z"/>
+  <rect x="52" y="1" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="54" y="3" width="14" height="8" rx="2"/><rect x="72.6" y="5" width="1.4" height="4" rx=".7" fill-opacity=".4"/></svg>`;
+$$(".sb").forEach((s) => (s.innerHTML = `<span>${s.dataset.time || "9:41"}</span>${ICONS}`));
+
+// ---------------------------------------------------------------- later: 24 months, invitation -> diagnosis
+const strip = $(".strip");
+for (let i = 0; i < 24; i++) {
+  const c = el("i", "cell", `left:${i * 66}px`);
+  if (i === 0) { c.classList.add("c0"); c.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#FF375F" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>`; }
+  else if (i === 1) c.classList.add("g1");
+  else if (i <= 12) { c.classList.add("g2"); c.style.setProperty("--j", i - 2); }
+  else if (i <= 19) { c.classList.add("g3"); c.style.setProperty("--j", i - 13); c.style.setProperty("--m", "120ms"); }
+  else if (i === 20) { c.classList.add("dx"); c.style.setProperty("--j", 8); c.style.setProperty("--m", "120ms"); }
+  strip.append(c);
+}
+const slab = (i, txt, extra = "", cls = "") => { const s = el("div", "slab " + cls, `left:${i * 66 + 26}px;${extra}`); s.innerHTML = txt; strip.append(s); return s; };
+slab(0, "pozvánka", "color:#FF375F");
+slab(12, "+1 rok");
+const dl = slab(20, "diagnóza", "color:#FF375F;--d:1.1s", "r"); dl.dataset.in = 3;
+
+// ---------------------------------------------------------------- who: 100 women, 19 attend; the model sorts them into two groups
+// MISS = dots the split gets wrong. {red: 1, gray: 2} is the near-perfect split of the pitch (an illustration: 90 % red / 99 % grey);
+// the model's real deciles (presentation/assets/cisla.json) give about {red: 8, gray: 9} for the same 20 / 80 split (55 % / 90 %).
+const MISS = { red: 1, gray: 2 };
+const lit = shuffle([...Array(100).keys()]).slice(0, 19), unlit = shuffle([...Array(100).keys()].filter((i) => !lit.includes(i)));
+const toRed = [...lit.slice(MISS.red), ...unlit.slice(0, MISS.gray)], toGray = [...lit.slice(0, MISS.red), ...unlit.slice(MISS.gray)];
+const RC = 5, GC = 16, PITCH = 62, GAP = 180, TOP = 400;                       // columns of the two groups, dot pitch, gap
+const rw = 44 + (RC - 1) * PITCH, gw = 44 + (GC - 1) * PITCH, rx = (1920 - rw - GAP - gw) / 2, gx = rx + rw + GAP;
+const gh = 44 + (Math.ceil(toGray.length / GC) - 1) * PITCH, rTop = TOP + (gh - 44 - (Math.ceil(toRed.length / RC) - 1) * PITCH) / 2;
+const slot = {}, groups = { r: [], g: [] }, ORB = [(rx + rw + gx) / 2, 318];
+shuffle([...toRed.keys()]).forEach((k, i) => (slot[toRed[i]] = ["r", rx + (k % RC) * PITCH, rTop + Math.floor(k / RC) * PITCH]));
+shuffle([...toGray.keys()]).forEach((k, i) => (slot[toGray[i]] = ["g", gx + (k % GC) * PITCH, TOP + Math.floor(k / GC) * PITCH]));
+$$("#s-komu .gr").forEach((e) => (e.style.left = rx + rw / 2 + "px"));
+$$("#s-komu .gg").forEach((e) => (e.style.left = gx + gw / 2 + "px"));
+$("#s-komu .sorb").style.left = ORB[0] + "px";
+const wdots = $(".wdots");
+for (let i = 0; i < 100; i++) {
+  const [g, x1, y1] = slot[i], k = lit.indexOf(i);
+  const d = el("i", "wd" + (k >= 0 ? " on" : ""), `--x0:${220 + (i % 10) * 62}px;--y0:${239 + Math.floor(i / 10) * 62}px;--x1:${x1}px;--y1:${y1}px;--dl:${Math.round(rnd() * 400)}ms`);
+  if (k >= 0) d.style.setProperty("--i", k);
+  wdots.append(d);
+  groups[g].push({ el: d, x: x1 + 22, y: y1 + 22 });
+}
+const GLYPH = {
+  msg: `<svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>`,
+  mail: `<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>`,
+  tel: `<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>` };
+$$(".legend .ico").forEach((i) => (i.innerHTML = GLYPH[i.classList[1]]));
+
+// ---------------------------------------------------------------- call waveform
+const wave = $(".wave"), vwave = $(".vwave");
+for (let i = 0; i < 30; i++) {
+  const env = Math.sin(Math.PI * (i + 0.5) / 30);
+  wave.append(el("i", "", `--m:${(0.25 + 0.75 * env * (0.5 + rnd() * 0.5)).toFixed(2)};animation-duration:${(0.35 + rnd() * 0.5).toFixed(2)}s;animation-delay:-${rnd().toFixed(2)}s`));
+  vwave.append(el("i", "", `--m:${(0.25 + 0.75 * env * (0.5 + rnd() * 0.5)).toFixed(2)};animation-duration:${(0.35 + rnd() * 0.5).toFixed(2)}s;animation-delay:-${rnd().toFixed(2)}s`));
+}
+
+// ---------------------------------------------------------------- engine
+const slides = $$(".slide:not([data-skip])"), N = slides.length;
+const maxStep = (k) => +(slides[k].dataset.steps || 0);
+let cur = 0, step = 0, t0 = null;
+const hooks = {}, leaves = {};
+const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+function countTo(e, to, dur, delay) {
+  const id = (e._cid = (e._cid || 0) + 1), start = performance.now() + delay;
+  if (STILL) { e.textContent = to; return; }
+  e.textContent = "0";
+  const tick = (now) => {
+    if (e._cid !== id) return;
+    const p = Math.min(1, Math.max(0, (now - start) / dur));
+    e.textContent = Math.round(to * (1 - (1 - p) ** 3));
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function apply(pc, ps) {
+  slides.forEach((s, k) => {
+    const on = k === cur, st = on ? step : -1;
+    s.classList.toggle("active", on);
+    for (let n = 0; n <= 6; n++) s.classList.toggle("s" + n, st >= n);
+    $$(".r", s).forEach((r) => {
+      const a = +(r.dataset.in || 0), b = r.dataset.out === undefined ? 99 : +r.dataset.out;
+      r.classList.toggle("in", st >= a && st < b);
+      r.classList.toggle("gone", st >= b);
+    });
+  });
+  document.body.classList.toggle("dark", slides[cur].classList.contains("dark"));
+  if (pc !== null && pc !== cur) leaves[slides[pc].id]?.();
+  hooks[slides[cur].id]?.(step, pc === cur ? ps : -1);
+  history.replaceState(null, "", "#" + (cur + 1) + (step ? "." + step : ""));
+  renderNotes($("#ov .np"));
+  sync();
+}
+function go(k, s) {
+  k = Math.max(0, Math.min(N - 1, k));
+  s = Math.max(0, Math.min(maxStep(k), s));
+  if (k === cur && s === step) return;
+  const pc = cur, ps = step;
+  cur = k; step = s;
+  if (t0 === null) t0 = Date.now();
+  apply(pc, ps);
+}
+const next = () => (step < maxStep(cur) ? go(cur, step + 1) : cur < N - 1 && go(cur + 1, 0));
+const prev = () => (step > 0 ? go(cur, step - 1) : cur > 0 && go(cur - 1, maxStep(cur - 1)));
+
+// notes, shared by the overlay (N) and the presenter window (P)
+function renderNotes(box, k = cur, s = step) {
+  if (!box) return;
+  const sl = slides[k];
+  box.innerHTML = `<p style="color:#8E8E93;font-size:.6em">${k + 1}/${N} · ${sl.dataset.label} · ${sl.dataset.time}</p>` + ($(".notes", sl)?.innerHTML || "");
+  $$("p[data-s]", box).forEach((p) => { const n = +p.dataset.s; p.classList.toggle("now", n === s); p.classList.toggle("past", n < s); });
+  box.querySelector("p.now")?.scrollIntoView({ block: "nearest" });
+}
+
+// ---------------------------------------------------------------- per-slide behaviour
+// support flies from the service (the orb) to the women: a message for those who will come, message / e-mail / call for the rest
+const fly = $(".fly");
+let flyT = null;
+function shoot() {
+  const toG = rnd() < 0.7, grp = groups[toG ? "g" : "r"], t = grp[Math.floor(rnd() * grp.length)];
+  const kind = toG ? ["msg", "mail", "tel"][Math.floor(rnd() * 3)] : "msg";
+  const ic = el("i", "ico " + kind);
+  ic.innerHTML = GLYPH[kind];
+  fly.append(ic);
+  const [sx, sy] = ORB, mx = (sx + t.x) / 2, my = Math.min(sy, t.y) - 90 - rnd() * 80, frames = [];
+  for (let k = 0; k <= 12; k++) {
+    const u = k / 12, x = (1 - u) ** 2 * sx + 2 * (1 - u) * u * mx + u * u * t.x, y = (1 - u) ** 2 * sy + 2 * (1 - u) * u * my + u * u * t.y;
+    const sc = u < 0.2 ? 0.5 + 2.5 * u : 1 - 0.35 * Math.max(0, (u - 0.8) / 0.2);
+    frames.push({ transform: `translate(${x - 19}px, ${y - 19}px) scale(${sc})`, opacity: u < 0.08 ? u / 0.08 : u > 0.9 ? (1 - u) / 0.1 : 1 });
+  }
+  ic.animate(frames, { duration: 1000 + rnd() * 400, easing: "cubic-bezier(.35, .1, .3, 1)" }).onfinish = () => {
+    ic.remove();
+    t.el.animate([{ boxShadow: `0 0 0 0 ${toG ? "rgba(14,138,134,.55)" : "rgba(224,36,94,.55)"}` }, { boxShadow: "0 0 0 16px rgba(0,0,0,0)" }], { duration: 700, easing: "ease-out" });
+  };
+}
+const stopFly = () => { clearInterval(flyT); flyT = null; fly.replaceChildren(); };
+hooks["s-komu"] = (s, ps) => {
+  if (ps < 0) countTo($("#s-komu .cnt"), 19, 1500, 650);
+  if (s < 2) return stopFly();
+  if (!flyT) flyT = setTimeout(() => (flyT = setInterval(shoot, 140)), 700);
+};
+leaves["s-komu"] = stopFly;
+hooks["s-driv"] = (s, ps) => { if (ps < 0) $$("#s-driv .cnt").forEach((c, i) => countTo(c, +c.dataset.to, 1400, 500 + i * 150)); };
+
+let callT = null;
+const stopCall = () => { clearInterval(callT); callT = null; $("#calltime").textContent = "00:00"; };
+hooks["s-hovor"] = (s) => {
+  if (s < 2) return stopCall();
+  if (callT) return;
+  const t = performance.now();
+  const pad = (n) => String(n).padStart(2, "0");
+  callT = setInterval(() => { const sec = Math.floor((performance.now() - t) / 1000) + 1; $("#calltime").textContent = `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`; }, 250);
+};
+leaves["s-hovor"] = stopCall;
+
+// closing: one woman, then thousands
+const cv = $("#stars"), cx = cv.getContext("2d");
+const COLS = ["255,55,95", "255,255,255", "170,140,255"];
+let stars = null, raf = 0, bloom = null, dim = 1, dimTo = 1, annaOn = true, annaA = 1;
+function makeStars() {
+  const a = [];
+  while (a.length < 2600) {
+    const x = rnd() * 1920, y = rnd() * 1080, d = Math.hypot(x - 960, (y - 300) * 1.4);
+    if (d < 120) continue;
+    a.push({ x, y, r: 0.9 + rnd() * rnd() * 3.4, c: rnd() < 0.6 ? 0 : rnd() < 0.6 ? 1 : 2, ph: rnd() * 6.28, sp: 0.5 + rnd() * 1.4, dl: d * 1.5 + rnd() * 400 });
+  }
+  return a;
+}
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  cx.setTransform(2, 0, 0, 2, 0, 0);
+  cx.clearRect(0, 0, 1920, 1080);
+  dim = STILL ? dimTo : dim + (dimTo - dim) * 0.04;
+  annaA = STILL ? +annaOn : annaA + (+annaOn - annaA) * 0.08;
+  if (bloom !== null) {
+    const t = STILL ? 1e9 : now - bloom;
+    for (let c = 0; c < 3; c++) {
+      cx.fillStyle = `rgb(${COLS[c]})`;
+      for (const p of stars) {
+        if (p.c !== c) continue;
+        const a = Math.min(1, Math.max(0, (t - p.dl) / 900));
+        if (!a) continue;
+        cx.globalAlpha = a * (0.45 + 0.55 * Math.sin(now / 1000 * p.sp + p.ph) ** 2) * (c === 1 ? 0.7 : 0.95) * dim;
+        cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.2832); cx.fill();
+      }
+    }
+  }
+  cx.globalAlpha = 1;
+  const g = cx.createRadialGradient(960, 520, 0, 960, 520, 820);
+  g.addColorStop(0, "rgba(0,0,0,.94)"); g.addColorStop(0.5, "rgba(0,0,0,.72)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  cx.fillStyle = g; cx.fillRect(0, 0, 1920, 1080);
+  // Anna: a single light above the words
+  const pulse = 0.75 + 0.25 * Math.sin(now / 700);
+  const col = bloom !== null ? "255,55,95" : "255,255,255";
+  const hal = cx.createRadialGradient(960, 300, 0, 960, 300, 60);
+  hal.addColorStop(0, `rgba(${col},${0.55 * pulse})`); hal.addColorStop(1, `rgba(${col},0)`);
+  cx.globalAlpha = annaA;
+  cx.fillStyle = hal; cx.beginPath(); cx.arc(960, 300, 60, 0, 6.2832); cx.fill();
+  cx.fillStyle = `rgb(${col})`; cx.beginPath(); cx.arc(960, 300, 7, 0, 6.2832); cx.fill();
+  cx.globalAlpha = 1;
+}
+hooks["s-zaver"] = (s, ps) => {
+  stars ||= makeStars();
+  if (!raf) raf = requestAnimationFrame(frame);
+  if (s >= 1 && (ps < 1)) bloom = performance.now();
+  if (s < 1) bloom = null;
+  dimTo = s >= 3 ? 0.14 : s >= 2 ? 0.3 : 1;
+  annaOn = s < 2;
+  // top bar: orb (60 px) + gap + the name scaled to .42, centred at y = 88
+  const zv = slides[cur], wm = $(".wm", zv), K = 0.42, S = 60, G = 22, Y = 88;
+  const w = wm.offsetWidth * K, L = 960 - (S + G + w) / 2, cy = wm.parentElement.offsetTop + wm.offsetTop + wm.offsetHeight / 2;
+  zv.style.setProperty("--sx", `${L + S / 2 - 960}px`); zv.style.setProperty("--sy", `${Y - 300}px`);
+  zv.style.setProperty("--tx", `${L + S + G + w / 2 - 960}px`); zv.style.setProperty("--ty", `${Y - cy}px`);
+};
+leaves["s-zaver"] = () => setTimeout(() => { if (slides[cur].id !== "s-zaver") { cancelAnimationFrame(raf); raf = 0; bloom = null; dim = dimTo = 1; annaOn = true; annaA = 1; } }, 950);
+
+// ---------------------------------------------------------------- presenter window (P) and notes overlay (N)
+let pv = null;
+function state() { return { type: "state", cur, step, t0 }; }
+function sync() { try { pv && !pv.closed && pv.postMessage(state(), "*"); } catch (e) {} }
+
+function tickTimers() {
+  const ms = t0 === null ? 0 : Date.now() - t0;
+  $$(".tm").forEach((t) => { t.textContent = fmtTime(ms); t.classList.toggle("warn", ms > 165000 && ms <= 180000); t.classList.toggle("over", ms > 180000); });
+}
+
+if (PRESENTER) {
+  document.body.classList.add("presenter");
+  const show = (d) => {
+    cur = d.cur; step = d.step; t0 = d.t0;
+    renderNotes($("#pv .np"), cur, step);
+    const sl = slides[cur];
+    $("#pv .info").innerHTML = `<b>${cur + 1}/${N} · ${sl.dataset.label}</b> · krok ${step + 1}/${maxStep(cur) + 1} · plán ${sl.dataset.time}`;
+    const nk = step < maxStep(cur) ? null : cur + 1;
+    const np = nk === null ? $(`.notes p[data-s="${step + 1}"]`, sl) : nk < N ? $(".notes p", slides[nk]) : null;
+    $("#pv footer").innerHTML = np ? `Dál${nk === null ? "" : ` (${slides[nk].dataset.label})`}: <b>${np.innerHTML}</b>` : "Konec.";
+  };
+  addEventListener("message", (e) => e.data?.type === "state" && show(e.data));
+  const send = (k) => { if (window.opener) window.opener.postMessage({ type: "key", k }, "*"); };
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); send("next"); }
+    if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); send("prev"); }
+  });
+  $$("#pv button").forEach((b) => b.addEventListener("click", () => send(b.dataset.k)));
+  if (window.opener) window.opener.postMessage({ type: "hello" }, "*");
+  else $("#pv .np").innerHTML = "<p>Otevřete okno prezentujícího klávesou P z&nbsp;hlavní prezentace.</p>";
+  setInterval(tickTimers, 250);
+  return;
+}
+
+addEventListener("message", (e) => {
+  if (e.data?.type === "hello") sync();
+  if (e.data?.type === "key") ({ next, prev, reset: () => { t0 = null; sync(); } })[e.data.k]?.();
+});
+
+function fit() { $("#deck").style.setProperty("--k", Math.min(innerWidth / 1920, innerHeight / 1080)); }
+addEventListener("resize", fit); fit();
+
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === "Home") go(0, 0);
+  else if (k === "End") go(N - 1, maxStep(N - 1));
+  else if (k === "f" || k === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if (k === "n" || k === "N") document.body.classList.toggle("ov");
+  else if (k === "b" || k === "B" || k === ".") document.body.classList.toggle("black");
+  else if (k === "r" || k === "R") { t0 = null; sync(); }
+  else if (k === "p" || k === "P") { pv = window.open(location.pathname + "?presenter", "mammo-presenter", "width=1100,height=760"); setTimeout(sync, 600); }
+});
+addEventListener("click", (e) => { if (!e.target.closest("#ov")) next(); });
+addEventListener("contextmenu", (e) => { e.preventDefault(); prev(); });
+let idle;
+addEventListener("mousemove", () => { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 2000); });
+setInterval(tickTimers, 250);
+
+// start: #5.2 = slide 5, step 2
+const m = location.hash.match(/^#(\d+)(?:\.(\d+))?/);
+cur = m ? Math.max(0, Math.min(N - 1, +m[1] - 1)) : 0;
+step = m && m[2] ? Math.min(maxStep(cur), +m[2]) : 0;
+document.fonts.ready.then(() => requestAnimationFrame(() => apply(null, -1)));
+if (!m) { const h = $("#hint"); h.classList.add("show"); setTimeout(() => h.classList.remove("show"), 4500); }
+})();
+</script>
+</body>
+</html>
