@@ -1,0 +1,7 @@
+# Pitch image provenance
+
+`clinic-editorial.png` is an AI-generated editorial illustration, made with the built-in image-generation tool. The person is fictional. It is not a patient photograph or evidence of a real event. The original generated file is preserved under the Codex generated-images directory. Slide 1 identifies the image as illustrative.
+
+Final generation prompt:
+
+> Use case: photorealistic-natural. Asset type: editorial image for the opening of an evidence-based mammography screening presentation. Create one sophisticated widescreen 16:9 editorial photograph. A thoughtful woman about 55 years old in ordinary light beige clothing sits beside a large window in a quiet, contemporary Czech outpatient clinic waiting area, holding a plain cream paper envelope loosely in her hands. Warm natural daylight, subtle warm film grain, authentic skin texture, calm and dignified expression, no melodrama. The woman and envelope are entirely in the RIGHT 42% of the composition, framed from the waist up. The LEFT 58% is a softly lit, nearly uniform very light warm ivory plaster wall with abundant unobstructed negative space for slide text. The darkest details stay on the right, soft sage gray background, tiny restrained muted vermilion detail in the setting. High-end editorial healthcare photography, natural and respectful. No text, no logos, no watermark, no readable medical documents, no medical equipment, no pink ribbons, no collage. This is an illustrative fictional person, not a real patient.

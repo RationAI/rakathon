@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from calling_agent.speech import Tone, Voice
@@ -17,10 +17,8 @@ class Settings(BaseSettings):
     voice_model: str = "gpt-live-1"
     backend_model: str = "gpt-6-sol"
     backend_reasoning_effort: str = "none"
-    greeting_model: str = "gpt-4o-mini-tts"
-    voice: Voice = "coral"
+    voice: Voice = "cedar"
     tone: Tone = "positive"
-    greeting_speed: float = Field(default=1.15, ge=0.25, le=4.0)
     organization_name: str = "Ukázkový program prevence"
     data_dir: Path = ROOT / "data" / "calling_agent"
     enable_outbound_calls: bool = False

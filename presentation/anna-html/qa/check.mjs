@@ -1,0 +1,36 @@
+import { chromium } from '/Users/matejpekar/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({headless:true});
+const page = await browser.newPage({viewport:{width:1600,height:900},deviceScaleFactor:1});
+const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+const path='/Users/matejpekar/Documents/RationAI/rakathon/presentation/anna-html/';
+await page.goto('file://'+path+'index.html');
+await page.waitForTimeout(1000);
+const captures=[];
+for(const [slide,step] of [[1,1],[2,2],[3,0],[4,1],[5,0],[5,1],[6,1],[7,1]]){
+ await page.evaluate(hash=>{location.hash=hash},`#${slide}.${step}`);
+ await page.waitForTimeout(1100);
+ await page.locator('#controls').evaluate(e=>e.style.visibility='hidden');
+ const filename=`slide-${slide}-${step}.png`;
+ await page.screenshot({path:path+'qa/'+filename});
+ captures.push(filename);
+}
+const fit=await page.evaluate(()=>[...document.querySelectorAll('.slide')].map(s=>({id:s.id,overflowX:s.scrollWidth>1600,overflowY:s.scrollHeight>900})));
+await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight');
+if(await page.evaluate(()=>location.hash)!=='#1.1') throw Error('Forward reveal failed');
+await page.keyboard.press('ArrowRight');
+if(await page.evaluate(()=>location.hash)!=='#2.0') throw Error('Forward slide failed');
+await page.keyboard.press('ArrowLeft');
+if(await page.evaluate(()=>location.hash)!=='#1.1') throw Error('Previous reveal restore failed');
+await page.keyboard.press('n');
+if(!await page.locator('#notes').evaluate(e=>e.classList.contains('open'))) throw Error('Notes failed');
+await page.keyboard.press('Escape');
+await page.keyboard.press('b');
+if(!await page.locator('#blank').evaluate(e=>e.classList.contains('on'))) throw Error('Blank failed');
+await page.keyboard.press('Escape');
+await page.setViewportSize({width:1280,height:720});
+await page.keyboard.press('End');
+await page.waitForTimeout(800);
+await page.screenshot({path:path+'qa/720p.png'});
+await page.pdf({path:path+'anna-pitch-backup.pdf',width:'1600px',height:'900px',printBackground:true,preferCSSPageSize:true});
+console.log(JSON.stringify({errors,fit,captures,pdf:'anna-pitch-backup.pdf'},null,2));
+await browser.close();

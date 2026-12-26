@@ -1,7 +1,6 @@
 """GPT-Live WebRTC/SIP transport and server-owned Responses tool execution."""
 
 import asyncio
-import hashlib
 import json
 from collections import defaultdict, deque
 from contextlib import suppress
@@ -17,7 +16,7 @@ from calling_agent.prompts import (
     OPENING,
     voice_instructions,
 )
-from calling_agent.speech import Tone, Voice, speech_style
+from calling_agent.speech import Tone, Voice
 from calling_agent.store import Store
 from calling_agent.workflow import Workflow, tool_definitions
 
@@ -93,35 +92,6 @@ class LiveService:
         self.event_trace = defaultdict(lambda: deque(maxlen=80))
         self.ready: dict[str, asyncio.Event] = {}
         self.response_ids = defaultdict(dict)
-        self.greeting_lock = asyncio.Lock()
-
-    async def greeting_audio(
-        self, *, voice: Voice | None = None, tone: Tone | None = None
-    ):
-        spec = {
-            "model": self.settings.greeting_model,
-            "voice": voice or self.settings.voice,
-            "input": OPENING,
-            "instructions": speech_style(tone or self.settings.tone),
-            "response_format": "mp3",
-            "speed": self.settings.greeting_speed,
-        }
-        digest = hashlib.sha256(
-            json.dumps(spec, ensure_ascii=False, sort_keys=True).encode()
-        ).hexdigest()[:24]
-        path = self.settings.data_dir / f"greeting-{digest}.mp3"
-        async with self.greeting_lock:
-            if not path.exists():
-                response = await self.http.post(
-                    "audio/speech", headers=self.headers, json=spec
-                )
-                response.raise_for_status()
-                if not response.content:
-                    raise ValueError("Hlasový úvod se nepodařilo připravit.")
-                temporary = path.with_suffix(".tmp")
-                temporary.write_bytes(response.content)
-                temporary.replace(path)
-        return path
 
     @property
     def headers(self) -> dict:
@@ -133,7 +103,6 @@ class LiveService:
     def session_config(
         self,
         *,
-        app_greeting: bool = False,
         voice: Voice | None = None,
         tone: Tone | None = None,
     ) -> dict:
@@ -142,7 +111,6 @@ class LiveService:
             "store": False,
             "instructions": voice_instructions(
                 self.settings.organization_name,
-                app_greeting=app_greeting,
                 tone=tone or self.settings.tone,
             ),
             "input": [
@@ -171,14 +139,6 @@ class LiveService:
                 },
             },
         }
-        if app_greeting:
-            config["input"] = [
-                {
-                    "type": "message",
-                    "role": "assistant",
-                    "content": [{"type": "output_text", "text": OPENING}],
-                }
-            ]
         return config
 
     async def create(self, session_id: str, transport: dict) -> dict:
@@ -190,7 +150,6 @@ class LiveService:
                 headers=self.headers,
                 json={
                     "session": self.session_config(
-                        app_greeting=transport.get("type") == "webrtc",
                         voice=preferences.get("voice"),
                         tone=preferences.get("tone"),
                     ),

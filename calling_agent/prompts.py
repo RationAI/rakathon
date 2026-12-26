@@ -155,15 +155,10 @@ Když se ženě nechce nebo váhá:
 """
 
 
-def voice_instructions(
-    organization: str, *, app_greeting: bool = False, tone: Tone = "positive"
-) -> str:
+def voice_instructions(organization: str, *, tone: Tone = "positive") -> str:
     greeting_policy = (
-        "Úvod přehraje aplikace samostatným zvukovým klipem a je už uveden v historii. "
-        "Sama jej neopakuj, nezdrav znovu a na začátku tiše poslouchej. "
-        "Jakmile volající promluví, rovnou reaguj na její slova."
-        if app_greeting
-        else f"Úvod řekni ihned jednou, nečekej na hlas volající, pak poslouchej: „{OPENING}“"
+        f"Úvod řekni ihned jednou, nečekej na hlas volající, pak poslouchej: „{OPENING}“ "
+        "Je-li úvod už řečen nebo volající začala mluvit, neopakuj ho."
     )
     return VOICE_PROMPT.format(
         organization=organization,

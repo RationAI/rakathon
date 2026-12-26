@@ -60,24 +60,15 @@ class LiveProtocolTests(unittest.IsolatedAsyncioTestCase):
             self.store.get(self.sid)["payload"]["booking"]["slot"]["id"], chosen["id"]
         )
 
-    async def test_voice_and_tone_apply_to_live_and_separate_greeting_cache(self):
+    async def test_opening_and_conversation_use_the_same_live_voice_and_tone(self):
         warm = self.live.session_config(voice="shimmer", tone="gentle")
         direct = self.live.session_config(voice="cedar", tone="business")
         self.assertEqual(warm["audio"]["output"]["voice"], "shimmer")
         self.assertNotEqual(warm["instructions"], direct["instructions"])
-        self.live.http.post = AsyncMock(
-            return_value=httpx.Response(
-                200,
-                content=b"synthetic mp3",
-                request=httpx.Request("POST", "https://api.openai.com/v1/audio/speech"),
-            )
-        )
-        first = await self.live.greeting_audio(voice="shimmer", tone="gentle")
-        second = await self.live.greeting_audio(voice="cedar", tone="business")
-        self.assertNotEqual(first, second)
-        specs = [call.kwargs["json"] for call in self.live.http.post.await_args_list]
-        self.assertEqual([s["voice"] for s in specs], ["shimmer", "cedar"])
-        self.assertNotEqual(specs[0]["instructions"], specs[1]["instructions"])
+        self.assertEqual(warm["model"], self.live.settings.voice_model)
+        self.assertEqual(warm["input"][0]["role"], "developer")
+        self.assertIn("Začni ihned", warm["input"][0]["content"][0]["text"])
+        self.assertFalse(any(item["role"] == "assistant" for item in warm["input"]))
 
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -199,30 +190,6 @@ class LiveProtocolTests(unittest.IsolatedAsyncioTestCase):
             },
         )
         self.assertIn("Interruption policy:", config["instructions"])
-
-    async def test_browser_greeting_is_played_by_app_without_duplicate_voice_intro(
-        self,
-    ):
-        config = self.live.session_config(app_greeting=True)
-        self.assertEqual(config["input"][0]["role"], "assistant")
-        self.assertIn("Úvod přehraje aplikace", config["instructions"])
-        self.assertEqual(
-            config["delegation"]["responses"]["reasoning"], {"effort": "none"}
-        )
-
-    async def test_public_greeting_is_cached_and_rendered_only_once(self):
-        self.live.http.post = AsyncMock(
-            return_value=httpx.Response(
-                200,
-                content=b"synthetic mp3",
-                request=httpx.Request("POST", "https://api.openai.com/v1/audio/speech"),
-            )
-        )
-        first = await self.live.greeting_audio()
-        second = await self.live.greeting_audio()
-        self.assertEqual(first, second)
-        self.assertEqual(first.read_bytes(), b"synthetic mp3")
-        self.assertEqual(self.live.http.post.await_count, 1)
 
     async def test_ambiguous_timeout_is_not_retried(self):
         self.store.claim_start(self.sid)

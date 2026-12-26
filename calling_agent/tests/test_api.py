@@ -23,9 +23,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(
                 self.client.post("/api/sessions", json=data).status_code, 422
             )
-        self.assertEqual(
-            self.client.get("/api/greeting?voice=unknown").status_code, 422
-        )
+        self.assertEqual(self.client.get("/api/greeting").status_code, 404)
 
     def test_sdp_offer_preserves_final_crlf(self):
         sdp = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"
@@ -53,7 +51,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("APP_TOKEN", page)
 
     def test_cross_site_reads_and_rebound_hosts_are_rejected(self):
-        for endpoint in ("/api/config", "/api/sessions", "/api/greeting"):
+        for endpoint in ("/api/config", "/api/sessions", "/api/centers"):
             for headers in (
                 {"Origin": "https://evil.example"},
                 {"Sec-Fetch-Site": "cross-site"},
@@ -75,6 +73,33 @@ class ApiTests(unittest.TestCase):
             ).status_code,
             201,
         )
+
+    def test_local_aliases_and_embedded_same_origin_requests_are_allowed(self):
+        for headers in (
+            {"Origin": "http://127.0.0.1:8080", "Sec-Fetch-Site": "cross-site"},
+            {"Origin": "http://[::1]:8080"},
+            {"Origin": "HTTP://LOCALHOST:8080/"},
+            {"Origin": "null", "Sec-Fetch-Site": "same-origin"},
+        ):
+            self.assertEqual(
+                self.client.post("/api/sessions", json={}, headers=headers).status_code,
+                201,
+            )
+
+    def test_wrong_port_scheme_and_untrusted_opaque_origins_are_rejected(self):
+        for headers in (
+            {"Origin": "http://127.0.0.1:9999"},
+            {"Origin": "https://localhost:8080"},
+            {"Origin": "null"},
+            {"Origin": "null", "Sec-Fetch-Site": "cross-site"},
+            {"Origin": "http://localhost:8080.evil.example"},
+            {"Origin": "http://localhost:8080@evil.example"},
+            {"Origin": "https://evil.example", "Sec-Fetch-Site": "same-origin"},
+        ):
+            self.assertEqual(
+                self.client.post("/api/sessions", json={}, headers=headers).status_code,
+                403,
+            )
 
     def test_cross_origin_mutation_is_rejected(self):
         response = self.client.post(

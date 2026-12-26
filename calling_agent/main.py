@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,9 +12,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from calling_agent.centers import Directory
 from calling_agent.config import Settings
 from calling_agent.live import LiveService
+from calling_agent.origins import permits_origin
 from calling_agent.prompts import OPENING
 from calling_agent.schemas import Dial, NewSession, Offer, ResolveCall
-from calling_agent.speech import TONES, VOICES, Tone, Voice
+from calling_agent.speech import TONES, VOICES
 from calling_agent.store import Store
 from calling_agent.workflow import Workflow
 
@@ -88,11 +88,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def local_access(request: Request):
         # Local console: no operator token. Reject cross-site browser access,
-        # including GETs that can render paid speech or return private records.
-        origin = request.headers.get("origin")
-        if origin and origin.rstrip("/") != config.public_origin.rstrip("/"):
-            raise HTTPException(403, "Nepovolený původ požadavku.")
-        if request.headers.get("sec-fetch-site") == "cross-site":
+        # including GETs that return private records. Local address aliases
+        # refer to the same console; their scheme and port must still match.
+        if not permits_origin(
+            request.headers.get("origin"),
+            request.headers.get("sec-fetch-site"),
+            config.public_origin,
+        ):
             raise HTTPException(403, "Nepovolený původ požadavku.")
 
     local_api = [Depends(local_access)]
@@ -144,17 +146,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if len(q.strip()) < 2:
             return {"centers": [], "matches": 0}
         return app.state.directory.search(q[:150])
-
-    @app.get("/api/greeting", dependencies=local_api)
-    async def greeting(voice: Voice | None = None, tone: Tone | None = None):
-        try:
-            path = await app.state.live.greeting_audio(voice=voice, tone=tone)
-            return FileResponse(path, media_type="audio/mpeg")
-        except (ValueError, httpx.HTTPError):
-            raise HTTPException(
-                503,
-                "Nepodařilo se připravit hlasový úvod. Ověřte API klíč a přístup k modelu pro řeč.",
-            ) from None
 
     @app.get("/api/sessions", dependencies=local_api)
     async def sessions():

@@ -1,61 +1,89 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {GreetingPlayer} from '../static/greeting.js';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {LiveGreeting} from '../static/greeting.js';
+
+test('default timers retain the browser Window receiver when scheduling and cancelling', () => {
+  const source=readFileSync(new URL('../static/greeting.js',import.meta.url),'utf8').replace('export class LiveGreeting','class LiveGreeting');
+  const result=runInNewContext(`
+    'use strict';
+    let callback, cleared=false, sent=0;
+    globalThis.setTimeout=function(fn) {
+      if(this!==globalThis) throw new TypeError('Illegal invocation');
+      callback=fn; return 1;
+    };
+    globalThis.clearTimeout=function() {
+      if(this!==globalThis) throw new TypeError('Illegal invocation');
+      cleared=true;
+    };
+    ${source}
+    const greeting=new LiveGreeting({send:()=>sent++});
+    greeting.arm('Dobrý den.'); greeting.channelOpened(); greeting.sessionStarted();
+    greeting.observe({type:'session.input_transcript.delta',delta:'Haló'});
+    greeting.arm('Dobrý den.'); greeting.channelOpened(); greeting.sessionStarted();
+    callback();
+    ({cleared,sent});
+  `);
+  assert.equal(result.cleared,true);
+  assert.equal(result.sent,1);
+});
 
 function fixture() {
-  const sources = [];
-  let fetches = 0;
-  const player = new GreetingPlayer({createContext: () => ({
-    resume: async () => {}, destination: {}, decodeAudioData: async bytes => bytes.byteLength,
-    createBufferSource: () => {
-      const source = {starts: 0, stops: 0, connect() {}, disconnect() {},
-        start() {this.starts++;}, stop() {this.stops++; this.onended();}};
-      sources.push(source); return source;
-    }
-  })});
-  return {player, sources, fetchClip: async () => {fetches++; return new ArrayBuffer(1);}, fetchCount: () => fetches};
+  const sent = [], timers = new Map();
+  let id = 0;
+  const greeting = new LiveGreeting({
+    send: event => sent.push(event),
+    schedule: callback => {timers.set(++id, callback); return id;},
+    unschedule: key => timers.delete(key)
+  });
+  return {greeting, sent, timers, tick: () => {const pending=[...timers.values()]; timers.clear(); for (const callback of pending) callback();}};
 }
 
-test('greeting starts on connection with no caller speech, only once, and reuses the clip', async () => {
-  const f = fixture();
-  await f.player.unlock();
-  await f.player.prepare(f.fetchClip);
-  f.player.arm(); f.player.start(); f.player.start();
-  assert.equal(f.sources.length, 1);
-  assert.equal(f.sources[0].starts, 1);
-  f.player.cancel();
-  assert.equal(f.sources[0].stops, 1);
-  f.player.arm(); await f.player.prepare(f.fetchClip); f.player.start();
-  assert.equal(f.sources.length, 2);
-  assert.equal(f.fetchCount(), 1);
+test('startup requests spoken content in the existing Live session without caller input', () => {
+  const f=fixture();
+  f.greeting.arm('Dobrý den, tady Klára.');
+  f.greeting.channelOpened(); f.tick();
+  assert.equal(f.sent.length,0);
+  f.greeting.observe({type:'session.started'}); f.tick();
+  assert.equal(f.sent.length,1);
+  assert.equal(f.greeting.delayMs,0);
+  assert.equal(f.sent[0].type,'session.commentary.append');
+  assert.equal(f.sent[0].delegation_id,null);
+  assert.equal(f.sent[0].content,'Dobrý den, tady Klára.');
 });
 
-test('caller speech cancels a queued or playing greeting', async () => {
-  const f = fixture();
-  await f.player.prepare(f.fetchClip);
-  f.player.arm(); f.player.cancel(); f.player.start();
-  assert.equal(f.sources.length, 0);
-  f.player.arm(); f.player.start(); f.player.cancel();
-  assert.equal(f.sources[0].stops, 1);
+test('native assistant speech or caller speech cancels the greeting nudge', () => {
+  for (const type of ['session.input_transcript.delta','session.output_transcript.delta']) {
+    const f=fixture();
+    f.greeting.arm('Dobrý den.'); f.greeting.sessionStarted(); f.greeting.channelOpened();
+    f.greeting.observe({type,delta:'Ahoj'}); f.tick();
+    assert.equal(f.sent.length,0);
+  }
 });
 
-test('failed greeting preparation can be retried', async () => {
-  const f = fixture();
-  await assert.rejects(f.player.prepare(async () => {throw new Error('unavailable');}));
-  await f.player.prepare(f.fetchClip);
-  f.player.arm(); f.player.start();
-  assert.equal(f.sources[0].starts, 1);
+test('duplicate startup events and polling cannot repeat a greeting nudge', () => {
+  const f=fixture();
+  f.greeting.arm('Dobrý den.'); f.greeting.sessionStarted(); f.greeting.channelOpened();
+  f.greeting.sessionStarted(); f.greeting.channelOpened();
+  assert.equal(f.timers.size,1);
+  f.tick(); f.greeting.sessionStarted(); f.tick();
+  assert.equal(f.sent.length,1);
 });
 
-test('changing voice or tone uses the matching clip, even when an older request finishes late', async () => {
-  const f = fixture();
-  let finishOld;
-  const old = f.player.prepare(() => new Promise(resolve => {finishOld = resolve;}), 'coral-positive');
-  await f.player.prepare(async () => new ArrayBuffer(2), 'shimmer-gentle');
-  assert.equal(f.player.buffer, 2);
-  finishOld(new ArrayBuffer(1));
-  await old;
-  assert.equal(f.player.buffer, 2);
-  await f.player.prepare(async () => {throw new Error('must reuse cached clip');}, 'coral-positive');
-  assert.equal(f.player.buffer, 1);
+test('speech before channel readiness suppresses the initial greeting', () => {
+  const f=fixture();
+  f.greeting.arm('Dobrý den.');
+  f.greeting.observe({type:'session.input_transcript.delta',delta:'Haló'});
+  f.greeting.channelOpened(); f.greeting.sessionStarted(); f.tick();
+  assert.equal(f.sent.length,0);
+});
+
+test('closed sessions are quiet; a fresh session can greet', () => {
+  const f=fixture();
+  f.greeting.arm('Dobrý den.'); f.greeting.sessionStarted(); f.greeting.channelOpened();
+  f.greeting.observe({type:'session.closed'}); f.tick();
+  assert.equal(f.sent.length,0);
+  f.greeting.arm('Dobrý den znovu.'); f.greeting.channelOpened(); f.greeting.sessionStarted(); f.tick();
+  assert.equal(f.sent.length,1);
 });
